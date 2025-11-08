@@ -10,7 +10,9 @@ export interface TaskRow {
   updatedAt: number;
 }
 
-const db = new Database("taskpilot.db");
+// در حالت عادی taskpilot.db ، در تست از متغیر محیطی استفاده می‌کنیم
+const DB_FILE = process.env.DB_FILE || "taskpilot.db";
+const db = new Database(DB_FILE);
 
 // جدول
 db.exec(`
@@ -30,6 +32,16 @@ const toRow = (r: any): TaskRow => ({
   createdAt: Number(r.createdAt),
   updatedAt: Number(r.updatedAt),
 });
+
+function makeId(): string {
+  if ((globalThis as any).crypto?.randomUUID) {
+    return (globalThis as any).crypto.randomUUID();
+  }
+  return (
+    Math.random().toString(36).slice(2) +
+    Date.now().toString(36)
+  );
+}
 
 export function listTasks(
   filter: "all" | "active" | "completed" = "all"
@@ -53,16 +65,6 @@ export function listTasks(
   return rows.map(toRow);
 }
 
-function makeId(): string {
-  if ((globalThis as any).crypto?.randomUUID) {
-    return (globalThis as any).crypto.randomUUID();
-  }
-  return (
-    Math.random().toString(36).slice(2) +
-    Date.now().toString(36)
-  );
-}
-
 export function createTask(title: string): TaskRow {
   const now = Date.now();
   const row: TaskRow = {
@@ -74,7 +76,8 @@ export function createTask(title: string): TaskRow {
   };
 
   db.prepare(
-    "INSERT INTO tasks (id, title, done, createdAt, updatedAt) VALUES (@id, @title, @done, @createdAt, @updatedAt)"
+    `INSERT INTO tasks (id, title, done, createdAt, updatedAt)
+     VALUES (@id, @title, @done, @createdAt, @updatedAt)`
   ).run(row);
 
   return row;
@@ -96,11 +99,14 @@ export function toggleTask(id: Id): TaskRow | undefined {
 }
 
 export function editTask(id: Id, title: string): TaskRow | undefined {
+  const trimmed = title.trim();
+  if (!trimmed) return undefined;
+
   const now = Date.now();
 
   db.prepare(
     "UPDATE tasks SET title = ?, updatedAt = ? WHERE id = ?"
-  ).run(title.trim(), now, id);
+  ).run(trimmed, now, id);
 
   const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
   return updated ? toRow(updated) : undefined;
@@ -112,6 +118,8 @@ export function deleteTask(id: Id): boolean {
 }
 
 export function clearCompleted(): number {
-  const info = db.prepare("DELETE FROM tasks WHERE done = 1").run();
+  const info = db.prepare(
+    "DELETE FROM tasks WHERE done = 1"
+  ).run();
   return info.changes ?? 0;
 }

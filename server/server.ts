@@ -12,7 +12,6 @@ import {
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-// CORS + JSON
 app.use(
   cors({
     origin: "*",
@@ -22,12 +21,12 @@ app.use(
 );
 app.use(express.json());
 
-// سلامت
+// Health
 app.get("/health", (_req, res) => {
   res.json({ ok: true });
 });
 
-// GET /api/tasks?filter=all|active|completed
+// GET /api/tasks
 app.get("/api/tasks", (req, res) => {
   const filter =
     (req.query.filter as "all" | "active" | "completed") || "all";
@@ -41,7 +40,6 @@ app.post("/api/tasks", (req, res) => {
   if (!title || typeof title !== "string" || !title.trim()) {
     return res.status(400).json({ error: "Title is required" });
   }
-
   const task = createTask(title);
   res.status(201).json(task);
 });
@@ -61,7 +59,6 @@ app.patch("/api/tasks/:id", (req, res) => {
   if (!title || typeof title !== "string" || !title.trim()) {
     return res.status(400).json({ error: "Title is required" });
   }
-
   const updated = editTask(id, title);
   if (!updated) return res.status(404).json({ error: "Not found" });
   res.json(updated);
@@ -81,8 +78,11 @@ app.post("/api/tasks/clear-completed", (_req, res) => {
   res.json({ removed });
 });
 
-app.listen(PORT, () => {
-  console.log(`TaskPilot API listening on http://localhost:${PORT}`);
-});
+// فقط در حالت عادی گوش بده، نه تو تست
+if (process.env.NODE_ENV !== "test") {
+  app.listen(PORT, () => {
+    console.log(`TaskPilot API listening on http://localhost:${PORT}`);
+  });
+}
 
 export default app;
